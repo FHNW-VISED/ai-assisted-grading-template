@@ -109,7 +109,7 @@ yes. Only then go on.
 
 ```bash
 mv config.draft.json config.json
-uv run python -m grading.cli remove-demo          # the made-up demo course goes, every page marked demo: true
+uv run python -m grading.cli remove-demo          # the made-up demo course goes: pages marked demo: true, its students and their grading
 uv run python -m grading.cli scaffold-wiki        # one page per rubric page the config needs
 uv run python -m grading.cli make-workbooks       # skip if they bring their own workbook
 ```

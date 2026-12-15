@@ -277,6 +277,33 @@ def test_re_export_keeps_the_professors_oral_scores_and_notes(tmp_path):
     assert load_workbook(again)["Regression"]["C5"].value == 2
 
 
+def test_re_export_keeps_oral_entries_with_their_question_when_rows_were_reordered(tmp_path):
+    tdir, config = _generated(tmp_path)
+    out_dir = tmp_path / "out"
+    records = [make_record("demo-a", "lab1", "cleaning", "COR", 3, "ok")]
+    first = export_student(records, config, tdir, out_dir)[0]
+
+    wb = load_workbook(first)
+    sheet = wb["Oral exam"]
+    rows = _oral_rows(sheet)
+    a, b = rows[("cleaning", "Main")], rows[("regression", "Main")]
+    sheet[f"D{a}"] = 1
+    sheet[f"E{a}"] = "Unsure about dropped rows."
+    sheet[f"D{b}"] = 3
+    sheet[f"E{b}"] = "Explained the slope clearly."
+    for col in "ABCDE":  # the professor sorts the sheet: the two rows swap places
+        sheet[f"{col}{a}"].value, sheet[f"{col}{b}"].value = sheet[f"{col}{b}"].value, sheet[f"{col}{a}"].value
+    wb.save(first)
+
+    again = export_student(records, config, tdir, out_dir)[0]
+    sheet = load_workbook(again)["Oral exam"]
+    rows = _oral_rows(sheet)
+    assert sheet[f"D{rows[('cleaning', 'Main')]}"].value == 1
+    assert sheet[f"E{rows[('cleaning', 'Main')]}"].value == "Unsure about dropped rows."
+    assert sheet[f"D{rows[('regression', 'Main')]}"].value == 3
+    assert sheet[f"E{rows[('regression', 'Main')]}"].value == "Explained the slope clearly."
+
+
 def test_oral_suggestions_for_an_assignment_without_an_oral_sheet_are_ignored(tmp_path):
     tdir, config = _generated(tmp_path)
     records = [make_record("demo-a", "lab2", "classification", "COR", 2, "ok")]

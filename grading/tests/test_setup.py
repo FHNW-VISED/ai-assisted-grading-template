@@ -1,5 +1,6 @@
 """Helpers behind the `setup-course` skill: read a professor's documents, picture the course, drop the demo."""
 import json
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -88,6 +89,25 @@ def test_reads_plain_text_and_notebooks(tmp_path):
     nb = {"cells": [{"cell_type": "markdown", "source": ["# Sheet 3"]}]}
     (tmp_path / "b.ipynb").write_text(json.dumps(nb))
     assert "# Sheet 3" in read_document(tmp_path / "b.ipynb")
+
+
+def test_reads_html_tables_cell_by_cell(tmp_path):
+    page = tmp_path / "rubric.html"
+    page.write_text("<table><tr><th>Level</th><th>Meaning</th></tr>"
+                    "<tr><td>4</td><td>Exemplary &amp; clear</td></tr></table><p>After</p>")
+    text = read_document(page)
+    assert "Level | Meaning" in text
+    assert "4 | Exemplary & clear" in text
+    assert "After" in text
+
+
+def test_reads_html_tables_written_over_several_lines_or_without_closing_tags(tmp_path):
+    page = tmp_path / "rubric.html"
+    page.write_text("<table>\n  <tr>\n    <td>3</td>\n    <td>Proficient</td>\n  </tr>\n"
+                    "  <tr><td>4<td>Exemplary\n</table>")
+    text = read_document(page)
+    assert "3 | Proficient" in text
+    assert "4 | Exemplary" in text
 
 
 def test_unknown_or_missing_files_raise_a_clear_error(tmp_path):
@@ -240,6 +260,155 @@ def test_cli_remove_demo_with_student_data_outside_the_repo(tmp_path, capsys):
     main(["--config", str(ws / "config.json"), "remove-demo"])
     assert not (drive / "subs" / "demo-a").exists()
     assert str(drive / "subs" / "demo-a") in capsys.readouterr().out
+
+
+def _demo_was_graded(ws: Path) -> None:
+    """What trying the demo leaves behind: records, memory, coverage notes, oral questions, notes,
+    reports and calibration proposals, for the demo students and for one real student."""
+    g = ws / "generated"
+    for student, task in (("demo-a", "cleaning"), ("student-07", "draft")):
+        (g / "records" / student).mkdir(parents=True, exist_ok=True)
+        (g / "records" / student / f"{task}.json").write_text(json.dumps({
+            "student": student, "assignment": "lab1" if student == "demo-a" else "essay1",
+            "task": task, "criterion": "COR", "score": 3, "feedback": "ok",
+            "batch": "2026-12-01T09-00-00"}))
+        (g / "oral" / student).mkdir(parents=True, exist_ok=True)
+        (g / "reports").mkdir(parents=True, exist_ok=True)
+        (g / "reports" / f"trajectory-{student}.md").write_text("x")
+    (ws / "wiki" / "students").mkdir(parents=True, exist_ok=True)
+    for student in ("demo-a", "student-07"):
+        (ws / "wiki" / "students" / f"{student}.md").write_text(f"# {student}\n")
+    (g / "reports" / "comparison-cleaning-COR.md").write_text("x")
+    (g / "reports" / "comparison-draft.md").write_text("x")
+    (g / "memory" / "students").mkdir(parents=True)
+    (g / "memory" / "students" / "demo-a.md").write_text("# demo-a\n")
+    (g / "memory" / "tasks").mkdir()
+    (g / "memory" / "tasks" / "cleaning.md").write_text("# cleaning\n")
+    (g / "notes").mkdir()
+    (g / "notes" / "profile-notes.jsonl").write_text(
+        json.dumps({"student": "demo-a", "source": "s", "note": "demo note"}) + "\n"
+        + json.dumps({"student": "student-07", "source": "s", "note": "real note"}) + "\n")
+    demo_page = next(str(p.relative_to(ws)) for p in (ws / "wiki" / "lab1").rglob("*.md"))
+    for name, target in (("demo", demo_page), ("own", "wiki/criteria/Argument.md")):
+        (g / "proposals" / "pending").mkdir(parents=True, exist_ok=True)
+        (g / "proposals" / "pending" / f"{name}.json").write_text(json.dumps({"id": name, "target_page": target}))
+
+
+def test_remove_demo_also_clears_what_grading_the_demo_left_behind(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    (ws / "wiki" / "criteria" / "Argument.md").write_text("---\ntags: [criterion]\n---\n# Argument\n")
+    _demo_was_graded(ws)
+    remove_demo(load_config(ws / "config.json"), ws)
+    g = ws / "generated"
+
+    assert not (ws / "wiki" / "students" / "demo-a.md").exists()
+    assert (ws / "wiki" / "students" / "student-07.md").exists()
+    assert not (g / "oral" / "demo-a").exists() and (g / "oral" / "student-07").exists()
+    assert not (g / "reports" / "trajectory-demo-a.md").exists()
+    assert not (g / "reports" / "comparison-cleaning-COR.md").exists()
+    assert (g / "reports" / "trajectory-student-07.md").exists()
+    assert (g / "reports" / "comparison-draft.md").exists()
+    assert not (g / "proposals" / "pending" / "demo.json").exists()
+    assert (g / "proposals" / "pending" / "own.json").exists()
+    notes = (g / "notes" / "profile-notes.jsonl").read_text()
+    assert "demo note" not in notes and "real note" in notes
+    # memory is a projection of the records: rebuilt from what is left, without the demo
+    assert not (g / "memory" / "students" / "demo-a.md").exists()
+    assert not (g / "memory" / "tasks" / "cleaning.md").exists()
+    assert (g / "memory" / "students" / "student-07.md").exists()
+
+
+def test_remove_demo_drops_memory_and_notes_that_held_only_the_demo(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    _demo_was_graded(ws)
+    shutil.rmtree(ws / "generated" / "records" / "student-07")
+    notes = ws / "generated" / "notes" / "profile-notes.jsonl"
+    notes.write_text(notes.read_text().splitlines()[0] + "\n")
+    removed = remove_demo(load_config(ws / "config.json"), ws)
+    assert not (ws / "generated" / "memory").exists()
+    assert not notes.exists()
+    assert ws / "generated" / "memory" in removed and notes in removed
+
+
+def test_remove_demo_keeps_reports_of_tasks_whose_id_only_starts_like_a_demo_task(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    reports = ws / "generated" / "reports"
+    reports.mkdir(parents=True)
+    for name in ("comparison-cleaning-v2.md", "comparison-cleaning-v2-COR.md", "comparison-cleaning-REA.md"):
+        (reports / name).write_text("x")
+    remove_demo(load_config(ws / "config.json"), ws)
+    assert (reports / "comparison-cleaning-v2.md").exists()
+    assert (reports / "comparison-cleaning-v2-COR.md").exists()
+    assert not (reports / "comparison-cleaning-REA.md").exists()
+
+
+def test_remove_demo_stops_before_deleting_anything_when_a_record_is_broken(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    _demo_was_graded(ws)
+    (ws / "generated" / "records" / "student-07" / "bad.json").write_text("{not json")
+    with pytest.raises(SetupError, match="bad.json"):
+        remove_demo(load_config(ws / "config.json"), ws)
+    assert (ws / "submissions" / "demo-a").exists()
+    assert (ws / "generated" / "memory" / "students" / "demo-a.md").exists()
+
+
+def test_remove_demo_keeps_the_old_memory_when_the_notes_cannot_be_read(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    _demo_was_graded(ws)
+    notes = ws / "generated" / "notes" / "profile-notes.jsonl"
+    notes.write_text(notes.read_text() + "{broken line\n")
+    with pytest.raises(SetupError, match="build-memory"):
+        remove_demo(load_config(ws / "config.json"), ws)
+    assert (ws / "generated" / "memory" / "tasks" / "cleaning.md").exists()
+
+
+def test_remove_demo_skips_proposal_files_it_cannot_read(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    pending = ws / "generated" / "proposals" / "pending"
+    pending.mkdir(parents=True)
+    (pending / "list.json").write_text(json.dumps({"target_page": ["wiki/x.md"]}))
+    (pending / "latin1.json").write_bytes(b'{"target_page": "caf\xe9"}')
+    (pending / "array.json").write_text("[1, 2]")
+    remove_demo(load_config(ws / "config.json"), ws)
+    assert len(list(pending.iterdir())) == 3
+
+
+@pytest.mark.parametrize("bad", ["", ".", "./", "wiki/", "generated/", "submissions"])
+def test_remove_demo_refuses_a_memory_path_that_holds_other_data(tmp_path, bad):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    config = json.loads((ws / "config.json").read_text())
+    config["paths"]["memory"] = bad
+    (ws / "config.json").write_text(json.dumps(config))
+    with pytest.raises(SetupError, match="memory"):
+        remove_demo(load_config(ws / "config.json"), ws)
+    assert (ws / "submissions" / "demo-a").exists()
+
+
+def test_remove_demo_finds_the_demo_pages_in_wiki_whatever_paths_wiki_says(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    config = json.loads((ws / "config.json").read_text())
+    config["paths"]["wiki"] = "vault/"
+    (ws / "config.json").write_text(json.dumps(config))
+    remove_demo(load_config(ws / "config.json"), ws)
+    assert not (ws / "wiki" / "lab1").exists()
+
+
+def test_remove_demo_leaves_an_empty_notes_file_alone(tmp_path):
+    ws = _workspace(tmp_path)
+    _own_course(ws)
+    notes = ws / "generated" / "notes" / "profile-notes.jsonl"
+    notes.parent.mkdir(parents=True)
+    notes.write_text("")
+    assert notes not in remove_demo(load_config(ws / "config.json"), ws)
+    assert notes.exists()
 
 
 def test_remove_demo_twice_is_harmless(tmp_path):

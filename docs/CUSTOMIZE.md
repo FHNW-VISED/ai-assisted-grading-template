@@ -162,8 +162,8 @@ the exam above runs 0–10 and the report runs 1–6. Label the levels you want 
 # 1. describe your course: edit config.json
 # 2. see it as a picture, to check it
 uv run python -m grading.cli show-course
-# 3. remove the demo (only after config.json describes your course): its students, its workbook
-#    and every wiki page marked `demo: true`
+# 3. remove the demo (only after config.json describes your course): its students, its workbook,
+#    every wiki page marked `demo: true`, and anything left from grading it
 uv run python -m grading.cli remove-demo
 # 4. create a stub page for every rubric page your config needs, then fill them in
 uv run python -m grading.cli scaffold-wiki
