@@ -79,7 +79,9 @@ def _oral_rows(sheet) -> dict[tuple, int]:
     return rows
 
 
-def _previous_oral_entries(out_path: Path) -> dict[str, object]:
+def _previous_oral_entries(out_path: Path) -> dict[tuple, dict[str, object]]:
+    """The professor's entries on the last export, keyed by (task id, kind) and not by row, so they
+    stay with their question even when the professor sorted or reordered the sheet."""
     if not out_path.exists():
         return {}
     wb = load_workbook(out_path)
@@ -87,21 +89,24 @@ def _previous_oral_entries(out_path: Path) -> dict[str, object]:
         return {}
     sheet = wb[ORAL_SHEET]
     return {
-        f"{col}{row}": sheet[f"{col}{row}"].value
-        for row in _oral_rows(sheet).values()
-        for col in ORAL_KEPT_COLS
+        key: {col: sheet[f"{col}{row}"].value for col in ORAL_KEPT_COLS}
+        for key, row in _oral_rows(sheet).items()
     }
 
 
 def _write_oral(sheet, previous: dict, suggestions) -> None:
-    for coord, value in previous.items():
-        sheet[coord] = value
     rows = _oral_rows(sheet)
+    for key, entries in previous.items():
+        row = rows.get(key)
+        if row is None:  # the task left the course since the last export
+            continue
+        for col, value in entries.items():
+            sheet[f"{col}{row}"] = value
     for s in suggestions:
         for kind, text in (("Main", s["main"]), ("Follow-up", "\n".join(s["follow_ups"]))):
             row = rows.get((s["task"], kind))
             # A question the professor already typed in wins over a fresh suggestion.
-            if row is None or previous.get(f"{ORAL_QUESTION_COL}{row}") not in (None, ""):
+            if row is None or previous.get((s["task"], kind), {}).get(ORAL_QUESTION_COL) not in (None, ""):
                 continue
             cell = sheet[f"{ORAL_QUESTION_COL}{row}"]
             cell.value = text

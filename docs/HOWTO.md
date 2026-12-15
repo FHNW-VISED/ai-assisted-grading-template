@@ -92,8 +92,9 @@ uv run python -m grading.cli export --student demo-a
 ```
 
 The questions land in the `Oral exam` sheet of the workbook, in column C on the task's Main and
-Follow-up rows. Anything you have already typed on that sheet survives a later export, and a question
-cell that already has text is left as it is. To get fresh suggestions somewhere, clear those cells
+Follow-up rows. Anything you have already typed on that sheet survives a later export, even if you
+sorted the rows (entries follow their task and Main/Follow-up label, and the export puts the rows back
+in course order), and a question cell that already has text is left as it is. To get fresh suggestions somewhere, clear those cells
 first and ask again.
 
 ## Setting up and maintenance
@@ -116,7 +117,8 @@ uv run python -m grading.cli tokens
 `config.json`. `show-course` draws the course in `config.json` as a tree and lists rubric pages that
 still say TODO. `scaffold-wiki` writes a stub for every rubric page your config implies and leaves existing pages
 untouched. `remove-demo` deletes the demo course (its students, its workbook and every wiki page marked
-`demo: true`) once `config.json` describes your own; it refuses while the demo config is still in
+`demo: true`, plus whatever grading the demo left: coverage notes, oral questions, reports, notes and
+calibration proposals of the demo, and the student memory, rebuilt without it) once `config.json` describes your own; it refuses while the demo config is still in
 place. Run it before `scaffold-wiki`. `make-workbooks` writes a starter workbook per assignment, keeping any that already
 exist unless you pass `--force`. `build-coverage` writes one coverage note per student under
 `wiki/students/`; that folder is generated and is never grading input. `build-memory` rebuilds the
