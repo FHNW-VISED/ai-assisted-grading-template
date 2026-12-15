@@ -1,0 +1,30 @@
+# Python
+**/.venv/
+**/__pycache__/
+.pytest_cache/
+*.pyc
+
+# Local settings: your grading backend and Swiss AI key
+.env
+
+# ── Student data stays out of git by default ───────────────────────────────
+# Student files, grades, feedback, workbooks and per-student notes. Choose where to keep them
+# (see README, "Where student data lives"). The demo students under submissions/demo-* are
+# committed on purpose so the template works on first clone; delete them when you start.
+# To keep your own student data in git (private repository only), delete these lines.
+submissions/*
+!submissions/demo-a/
+!submissions/demo-b/
+!submissions/demo-c/
+generated/
+wiki/students/
+
+# The documents a professor hands to setup-course (syllabus, rubric, old grading sheets)
+course-docs/
+config.draft.json
+
+# Local agent memory and editor state
+.agent-memory/
+.claude/worktrees/
+wiki/.obsidian
+.DS_Store

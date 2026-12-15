@@ -1,0 +1,75 @@
+{
+  "course": "DEMO",
+  "feedback_language": "en",
+  "scale": {
+    "1": "Beginning",
+    "2": "Developing",
+    "3": "Proficient",
+    "4": "Exemplary"
+  },
+  "criteria": [
+    {
+      "code": "COR",
+      "name": "Correctness"
+    },
+    {
+      "code": "REA",
+      "name": "Reasoning"
+    },
+    {
+      "code": "CODE",
+      "name": "Code Quality"
+    },
+    {
+      "code": "PRES",
+      "name": "Presentation",
+      "heading_aliases": [
+        "Write-up"
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "id": "lab1",
+      "label": "Lab 1",
+      "title": "Lab 1 — From Raw Data to a First Model",
+      "workbook": "demo_lab1",
+      "tasks": [
+        {
+          "id": "cleaning",
+          "name": "Data Cleaning",
+          "sheet": "Cleaning",
+          "criteria": [
+            "COR",
+            "REA",
+            "CODE",
+            "PRES"
+          ]
+        },
+        {
+          "id": "regression",
+          "name": "Linear Regression",
+          "sheet": "Regression",
+          "criteria": [
+            "COR",
+            "REA",
+            "CODE",
+            "PRES"
+          ]
+        }
+      ]
+    }
+  ],
+  "paths": {
+    "submissions": "submissions/",
+    "records": "generated/records/",
+    "oral": "generated/oral/",
+    "memory": "generated/memory/",
+    "notes": "generated/notes/profile-notes.jsonl",
+    "out": "generated/out/",
+    "proposals": "generated/proposals/",
+    "reports": "generated/reports/",
+    "templates": "templates/",
+    "wiki": "wiki/"
+  }
+}
